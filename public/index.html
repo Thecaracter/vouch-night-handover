@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Night-shift handover</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 860px; padding: 0 1rem; color: #1a1a1a; }
+  h1 { font-size: 1.4rem; } .sub { color: #555; }
+  .controls { display: flex; gap: .5rem; align-items: center; margin: 1rem 0; flex-wrap: wrap; }
+  button { padding: .45rem .9rem; cursor: pointer; }
+  .group h2 { font-size: 1rem; text-transform: uppercase; letter-spacing: .04em; margin: 1.4rem 0 .5rem; }
+  .act h2 { color: #b00020; } .pending h2 { color: #9a6200; } .fyi h2 { color: #33691e; }
+  .item { border: 1px solid #ddd; border-radius: 8px; padding: .7rem .9rem; margin: .5rem 0; }
+  .state { font-size: .75rem; background: #eee; border-radius: 4px; padding: .1rem .4rem; margin-left: .4rem; }
+  .refs button { font-size: .8rem; margin: .3rem .3rem 0 0; padding: .2rem .5rem; }
+  .source { background: #f7f7f2; border-left: 3px solid #999; padding: .6rem .8rem; margin-top: .5rem; white-space: pre-wrap; font-size: .9rem; }
+  .warn { background: #fff8e1; border: 1px solid #e0c36a; border-radius: 8px; padding: .6rem .9rem; margin: .5rem 0; }
+  .error { background: #fdecea; border: 1px solid #e57373; border-radius: 8px; padding: .8rem 1rem; }
+  .loading { color: #555; }
+</style>
+</head>
+<body>
+<h1>Night-shift handover</h1>
+<p class="sub">Sample data: Lumen Boutique Hotel. Pick a morning, then click a source reference on any item to inspect the original evidence.</p>
+<div class="controls">
+  <label>Morning <input type="date" id="date" value="2026-05-30"></label>
+  <button id="load">Generate handover</button>
+  <span id="status" class="loading" role="status"></span>
+</div>
+<div id="out"></div>
+
+<script>
+const out = document.getElementById('out');
+const statusEl = document.getElementById('status');
+let sample = null;
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text; // textContent: source HTML is never executed
+  return n;
+}
+
+async function load() {
+  statusEl.textContent = 'Loading…';
+  out.replaceChildren();
+  try {
+    if (!sample) {
+      const r = await fetch('sample.json');
+      if (!r.ok) throw new Error('sample data failed to load (' + r.status + ')');
+      sample = await r.json();
+    }
+    const morningDate = document.getElementById('date').value;
+    const res = await fetch('/handover', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ...sample, morningDate }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || ('request failed (' + res.status + ')'));
+    render(data);
+    statusEl.textContent = '';
+  } catch (err) {
+    statusEl.textContent = '';
+    const box = el('div', 'error');
+    box.append(el('p', null, 'Could not generate the handover: ' + err.message));
+    const retry = el('button', null, 'Retry');
+    retry.addEventListener('click', load);
+    box.append(retry);
+    out.replaceChildren(box);
+  }
+}
+
+function render(data) {
+  out.replaceChildren();
+  for (const w of data.warnings || []) out.append(el('div', 'warn', '⚠ ' + w));
+  if (!data.items.length) out.append(el('p', null, 'No handover items for this morning. Check the warnings above before assuming the night was clear.'));
+  for (const [priority, label] of [['act', 'Act first'], ['pending', 'Pending'], ['fyi', 'FYI']]) {
+    const items = data.items.filter(i => i.priority === priority);
+    if (!items.length) continue;
+    const group = el('section', 'group ' + priority);
+    group.append(el('h2', null, label + ' (' + items.length + ')'));
+    for (const item of items) {
+      const card = el('div', 'item');
+      const p = el('p', null, item.text);
+      p.append(el('span', 'state', item.state.replace('_', ' ')));
+      card.append(p);
+      const refs = el('div', 'refs');
+      for (const ref of item.refs) {
+        const b = el('button', null, 'source: ' + ref);
+        b.addEventListener('click', () => {
+          const existing = card.querySelector('.source');
+          if (existing) { existing.remove(); return; }
+          const src = (data.sources[ref] || {}).text || '(source missing)';
+          card.append(el('div', 'source', ref + ': ' + src));
+        });
+        refs.append(b);
+      }
+      card.append(refs);
+      group.append(card);
+    }
+    out.append(group);
+  }
+}
+
+document.getElementById('load').addEventListener('click', load);
+load();
+</script>
+</body>
+</html>
