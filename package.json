@@ -1,0 +1,1 @@
+{"description":"Night-shift handover service — Vouch Full Stack Engineer (Builder) build task","engines":{"node":">=22"},"name":"vouch-night-handover","private":true,"scripts":{"start":"node src/server.ts","test":"node --test test/handover.test.ts"},"type":"module","version":"0.1.0"}
