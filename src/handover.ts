@@ -346,7 +346,9 @@ export function generateHandover(input: HandoverInput): HandoverResult {
         thread.slice(resolvedIdx + 1).some((e) => /disput|still|not|again|empty|ajar|no luggage|never/i.test(e.text)))
       || (thread.some((e) => /in-house/i.test(e.text)) && thread.some((e) => /door ajar|not slept|no luggage|nobody/i.test(e.text)));
 
-    const roomLabel = latest.room ? `Room ${latest.room} — ` : "";
+    // Hotel-level threads (passport backlog) must not be labelled with one room.
+    const roomLabel = latest.topic === "passport" ? "Passport backlog — "
+      : latest.room ? `Room ${latest.room} — ` : "";
     let text: string;
     const latestGloss = gloss(latest);
     if (latest.flags.has("injection_suspected")) {
