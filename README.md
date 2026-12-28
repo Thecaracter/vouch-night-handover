@@ -24,9 +24,9 @@ no dependencies).
 `sources`, where each source is the verbatim original entry.
 
 ```bash
-curl -X POST https://<deployment>/handover \
+curl -X POST https://vouch-night-handover-thecaracters-projects.vercel.app/handover \
   -H 'content-type: application/json' \
-  -d @sample-request.json
+  -d '{"hotel":{"id":"lumen-sg","name":"Lumen Boutique Hotel","timezone":"+08:00"},"events":[],"proseText":"","morningDate":"2026-05-30"}'
 ```
 
 A ready-made request body for the sample hotel is `public/sample.json` plus a
